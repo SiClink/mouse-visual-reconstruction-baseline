@@ -2,9 +2,21 @@
 __pycache__/
 *.py[cod]
 /.venv/
+/siclink_competition_files/
+/siclink_competition_files.zip
+/START_HERE.md
+/siclink-mouse-visual-reconstruction-bci-challenge*.zip
+/runs_demo/
 /runs_full/
+/runs_task4/
 /submission/
 /submission.zip
+/submission_demo/
+/submission_demo.zip
+/submission_task4/
+/prev_kaggle_submission.zip
+/kaggle_submission.zip
+/kaggle_submission_merged.zip
 
 /data/**
 !/data/**/

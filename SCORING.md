@@ -1,6 +1,6 @@
 # OCF Scoring
 
-The competition uses **OCF** to compare the contours of generated and reference Chinese character images at multiple scales on a 64×64 pixel grid. The metric allows small shifts and smooth deformations. Scores range from **0 to 100**. Higher scores indicate closer agreement in stroke orientation and contour energy.
+The competition uses **OCF** to compare the contours of generated and reference images at multiple scales on a 64×64 pixel grid. The metric allows small shifts and smooth deformations. Per-image scores range from **0 to 100**. Higher scores indicate closer agreement in stroke orientation and contour energy.
 
 ## Official Scoring
 
@@ -8,16 +8,18 @@ The organizers match each submitted `<sample_id>.png` with the corresponding ref
 
 | Image | Input format | Preprocessing |
 |---|---|---|
-| Generated image | 64×64 single-channel grayscale PNG, white character on a black background | Divide pixel values by 255 to retain grayscale values in the range [0, 1]. |
+| Generated image | 64×64 single-channel grayscale PNG, white strokes on a black background | Divide pixel values by 255 to retain grayscale values in the range [0, 1]. |
 | Reference image | Single-channel `uint8` image of the same size | Set pixel values of 128 or higher to 1 (foreground) and all other values to 0 (background). |
 
-Each test sample corresponds to one submitted image and one score. In Tasks 1 and 2, participants may choose how to combine repeated trials within each group. For task $j$ with $N_j$ test images, let $s_{j,i}$ be the score for image $i$. The task score is $S_j=\frac{1}{N_j}\sum_{i=1}^{N_j}s_{j,i}$.
+Each test sample corresponds to one submitted image and one score. In Tasks 1, 2 and 4, participants may choose how to combine repeated trials within each group. For task $j$ with $N_j$ test images, let $s_{j,i}$ be the score for image $i$. The task score is $S_j=\frac{1}{N_j}\sum_{i=1}^{N_j}s_{j,i}$.
 
-The final competition score is the arithmetic mean of the three task scores. Each task has a weight of one third.
+The four tasks have 2,720, 5,496, 21,984 and 600 test samples, respectively. Tasks 1–3 keep their original average (up to 100 points). Task 4 adds half its mean OCF (up to 50 more points), for a maximum of **150 points**.
 
 $$
-S_{\mathrm{final}} = \frac{S_1+S_2+S_3}{3}.
+S_{\mathrm{final}} = \frac{S_1+S_2+S_3}{3} + 0.5 \times S_4.
 $$
+
+Submit all **30,800 predictions in one file**. Scores from separate submissions are not added together. Earlier valid 30,200-row submissions retain their original scores with zero points for Task 4. See [how to reuse earlier predictions](example/README.md#task-4-only).
 
 ## Calculation
 
@@ -92,7 +94,7 @@ Identical images score 100, including a pair of all-zero images. A pair with exa
 
 ## Local Scoring
 
-Run the following command from the repository root. A CPU is sufficient for scoring. The Python example assumes that the official dataset is in `data/` as described in the [dataset setup instructions](README.md#official-dataset).
+Run the following command from the repository root. A CPU is sufficient for scoring. The Python example assumes that the official dataset is in `siclink_competition_files/siclink_chinese_character_decoding_dataset/` as described in the [dataset setup instructions](README.md#official-dataset).
 
 ```bash
 python -m pip install numpy scipy Pillow
@@ -105,20 +107,31 @@ import numpy as np
 
 from src.ocf.score import score
 
-with np.load("data/train/pictures.npz", allow_pickle=False) as pictures:
+with np.load("siclink_competition_files/siclink_chinese_character_decoding_dataset/train/pictures.npz", allow_pickle=False) as pictures:
     target = pictures["images"][0] >= 128
 
 prediction = target.astype(np.float32)
 print(score(prediction, target)[0])  # An identical pair scores 100.
 ```
 
-Use `score_png()` to score an existing validation PNG using the official image preprocessing. In the example below, `reference_image` is the corresponding 64×64 `uint8` image. You can obtain it by creating a validation split from the public training data.
+`score_png()` takes a PNG path and the matching **original 64×64 `uint8` reference**, not a binary mask. This standalone check creates a temporary PNG from a training image and should print 100. For validation, use your own prediction and its matching held-out reference.
 
 ```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from PIL import Image
+
 from src.ocf.score import score_png
 
-value = score_png("validation_prediction.png", reference_image)
-print(value)
+with np.load("siclink_competition_files/siclink_chinese_character_decoding_dataset/train/pictures.npz", allow_pickle=False) as pictures:
+    reference_image = pictures["images"][0]
+
+with TemporaryDirectory() as tmp:
+    path = Path(tmp) / "prediction.png"
+    Image.fromarray((reference_image >= 128).astype(np.uint8) * 255).save(path)
+    print(score_png(path, reference_image))
 ```
 
 With a CUDA-enabled PyTorch installation, pass `device="cuda:0"` to either function. CPU and CUDA scoring use the same parameters on the 64×64 grid. The `batch_size` argument to `score()` controls how many image pairs are processed at a time. The organizers keep the reference image mapping for the official test sets.

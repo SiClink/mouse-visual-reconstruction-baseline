@@ -1,10 +1,10 @@
 # SiClink Mouse Visual Reconstruction: DDPM Baseline
 
-We built this reference baseline for participants in the [SiClink Mouse Visual Reconstruction BCI Competition](https://www.kaggle.com/competitions/siclink-mouse-visual-reconstruction-bci-challenge) on Kaggle. Given spikes recorded from a mouse's visual cortex, the model predicts a 64 × 64 grayscale image of the Chinese character shown to the mouse.
+We built this reference baseline for participants in the [SiClink Mouse Visual Reconstruction BCI Competition](https://www.kaggle.com/competitions/siclink-mouse-visual-reconstruction-bci-challenge) on Kaggle. Given spikes recorded from a mouse's visual cortex, the model predicts a 64 × 64 grayscale image of the Chinese character or glyph shown to the mouse.
 
-The code shows how to turn spike recordings into model inputs, train a spike-conditioned denoising diffusion probabilistic model (DDPM), and generate predictions for all three competition tasks. The DDPM is a starting point, not a required architecture.
+This baseline uses the same spike-conditioned denoising diffusion probabilistic model (DDPM) architecture for all four tasks. **For Task 4 (Dictionary-Free Glyph Reconstruction), the baseline trains separate weights for each mouse using Session 6.** The DDPM is a starting point, not a required architecture.
 
-[Competition data and submission instructions](https://www.kaggle.com/competitions/siclink-mouse-visual-reconstruction-bci-challenge/data) · [Dataset card on Hugging Face](https://huggingface.co/datasets/SiClink/mouse-visual-cortex-spiking-responses-to-chinese-characters)
+[Kaggle data](https://www.kaggle.com/competitions/siclink-mouse-visual-reconstruction-bci-challenge/data) · [Run the demo](example/README.md#demo) · [Reuse Tasks 1–3](example/README.md#task-4-only) · [Scoring](SCORING.md)
 
 ![Inference diagram showing spike events converted to 50 ms counts and encoded to condition 64 reverse diffusion steps from Gaussian noise to a reconstructed Chinese character.](assets/ddpm-inference.png)
 
@@ -12,32 +12,44 @@ The code shows how to turn spike recordings into model inputs, train a spike-con
 
 ## Official Dataset
 
-Download the [competition dataset on Kaggle](https://www.kaggle.com/competitions/siclink-mouse-visual-reconstruction-bci-challenge/data) and extract it so `data/catalog.json` exists. If you keep the files elsewhere, pass the directory containing `catalog.json` to `--data`.
+On the [Kaggle Data page](https://www.kaggle.com/competitions/siclink-mouse-visual-reconstruction-bci-challenge/data), choose **Download All → Download as zip**. Extract the archive so that `siclink_competition_files/` sits alongside this README. The repository contains code only; the download supplies the full dataset, demo and submission converter.
+
+```text
+siclink_competition_files/
+├── siclink_chinese_character_decoding_dataset/   # Full data: catalog.json, train/, test/
+├── kaggle_submission_adapter/                    # convert_to_kaggle.py and sample_submission.csv
+├── participant_package_en/data/                 # Demo only
+└── participant_package_zh/data/                 # Same demo
+```
+
+The full dataset has **115,416 training samples** and **30,800 test samples**. The repository's `data/` folders are placeholders. You can still use `--data data` if you put the full dataset there, including `catalog.json`, `train/<mouse>/session6.npz` and `test/task4/`.
+
+See the [Hugging Face dataset card](https://huggingface.co/datasets/SiClink/mouse-visual-cortex-spiking-responses-to-chinese-characters) for background. Use the four-task Kaggle release for the commands below.
 
 ## 1. Train and run the baseline
 
-Run these commands from the repository root. The scripts use CUDA when available and otherwise run on CPU.
+Run all commands from the **repository root** in a fresh Python environment. The scripts use CUDA when available and otherwise run on CPU. Install the dependencies once:
 
 ```bash
 python -m pip install -r example/requirements.txt
-python -m example.train --data data --output runs_full --epochs 10
-python -m example.predict --data data --checkpoints runs_full --output submission
 ```
 
-Training saves the final weights in `runs_full/`. Prediction writes one PNG per sample in `submission/task1/`, `submission/task2/`, and `submission/task3/` and creates `submission.zip`. Choose a fresh `--output` path when rerunning prediction.
+For a quick check, [run the eight-image demo](example/README.md#demo). If you have an earlier Kaggle submission, you can [predict only Task 4 and merge it](example/README.md#task-4-only) instead of retraining Tasks 1–3.
 
-**Submitting to Kaggle:** `submission.zip` contains the predicted images and is not ready to upload. Use `convert_to_kaggle.py` from the [competition Data page](https://www.kaggle.com/competitions/siclink-mouse-visual-reconstruction-bci-challenge/data) to convert it to `kaggle_submission.zip`. Upload **`kaggle_submission.zip`**, not the image archive.
+### Predict all four tasks
 
-To run only the cross-day task for one mouse, train its pooled checkpoint and use it for prediction.
+Use fresh output paths. Stop if any command fails.
 
 ```bash
-python -m example.train --data data --output runs_full/task2_mice1 \
-  --task task2 --groups mice1/across_sessions
-python -m example.predict --data data --checkpoints runs_full/task2_mice1 \
-  --output submission/task2_mice1 --task task2 --mouse mice1
+python -m example.train --data siclink_competition_files/siclink_chinese_character_decoding_dataset --output runs_full --epochs 10
+python -m example.predict --data siclink_competition_files/siclink_chinese_character_decoding_dataset --checkpoints runs_full --output submission
+python siclink_competition_files/kaggle_submission_adapter/convert_to_kaggle.py submission.zip kaggle_submission.zip
+python siclink_competition_files/kaggle_submission_adapter/convert_to_kaggle.py --check kaggle_submission.zip
 ```
 
-This single-task example writes PNGs to `submission/task2_mice1/task2/`. It does not produce a competition submission. For a full submission, run the unfiltered training and prediction commands above on the full competition dataset, then convert the image archive.
+Training saves checkpoints in `runs_full/`. Prediction writes one PNG per sample under `submission/task1/` through `submission/task4/` and creates the intermediate `submission.zip`. **Upload only the validated `kaggle_submission.zip`** using **Submit Prediction → File Upload**. It contains one `submission.csv` with the header `sample_id,prediction` and 30,800 rows. Each prediction is a Base64-encoded 64 × 64, 8-bit grayscale PNG (white strokes on black).
+
+**Match by `sample_id`, not position.** In the full competition dataset, the Task 4 loader reads `mice2` first; the template starts with `mice1`. The baseline names PNGs by ID. If you build your own pipeline, a format check cannot detect two predictions assigned to the wrong IDs.
 
 ## 2. Turn spike events into model inputs
 
@@ -54,7 +66,7 @@ Inspect the count grid and target image for the first training sample in one blo
 from src.dataloader import load_blocks, load_images
 from src.spike_counts import count_spikes
 
-root = "data"
+root = "siclink_competition_files/siclink_chinese_character_decoding_dataset"
 block = load_blocks(root, split="train")[0]
 counts = count_spikes(block, bin_ms=50)
 spike_grid = counts[0].reshape(block.n_units, 5)
@@ -69,6 +81,8 @@ The DDPM uses the event counts returned by [`count_spikes()`](src/spike_counts.p
 
 [`example/train.py`](example/train.py) pairs each training count vector with its 64×64 target glyph. It holds out about 10% of distinct target images for validation, keeping all trials of each image in the same split. The script rescales target pixels from `[0, 255]` to `[-1, 1]`.
 
+The reported validation loss measures denoising, not the [leaderboard OCF score](SCORING.md). Tasks 1–3 contribute up to 100 points together and Task 4 contributes up to 50, for a maximum of 150.
+
 For each example, the training loop samples a diffusion timestep and adds Gaussian noise to the target using a cosine schedule. In [`example/model.py`](example/model.py), the spike encoder applies `log1p` to the counts and maps them to an embedding. The denoiser uses that embedding together with the timestep embedding to predict the DDPM velocity for the noisy image. Training drops the spike condition with probability 0.1 so the same denoiser can also make unconditional predictions. The script saves the final exponential moving average (EMA) weights.
 
 ## 4. Reconstruct an image from noise
@@ -77,8 +91,11 @@ For each example, the training loop samples a diffusion timestep and adds Gaussi
 
 | Task | Checkpoint under `runs_full/` |
 | --- | --- |
-| Task 1 or 3, within-session | `<mouse>/<session>.pt` |
-| Task 2, cross-day | `<mouse>/across_sessions.pt`, trained on that mouse's pooled training sessions |
+| Tasks 1 and 3, within-session | `<mouse>/<session>.pt`, matching the test session (1–4) |
+| Task 2, cross-day | `<mouse>/across_sessions.pt`, trained on sessions 1–4 and tested on session 5 |
+| Task 4, unseen glyphs | `<mouse>/session6.pt`, trained and tested within session 6 |
+
+Session 6 was spike-sorted independently. The same unit index need not refer to the same neuron as in sessions 1–5. The baseline never pools session 6 with the earlier sessions or reuses their checkpoints for Task 4.
 
 1. Start each sample with a 64×64 image of Gaussian noise.
 2. Keep the spike count vector fixed throughout all 64 reverse steps. At each step, the sampler combines the denoiser’s conditional and unconditional velocity predictions using classifier-free guidance with a scale of 1.5. `DDPMScheduler.step()` uses the guided prediction to update the image.

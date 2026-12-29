@@ -46,10 +46,10 @@ def save_images(predictions, sample_ids, folder, image_size):
 
 
 def pack_submission(folder, archive, sample_ids_by_task):
-    """Check image names and write all three task directories at the ZIP root."""
-    tasks = ("task1", "task2", "task3")
+    """Check image names and write all four task directories at the ZIP root."""
+    tasks = ("task1", "task2", "task3", "task4")
     if set(sample_ids_by_task) != set(tasks):
-        raise ValueError("A submission must contain images for task1, task2, and task3.")
+        raise ValueError("A submission must contain images for task1, task2, task3, and task4.")
     folder = Path(folder)
     files = []
     for task in tasks:

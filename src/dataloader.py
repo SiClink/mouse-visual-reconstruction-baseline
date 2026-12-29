@@ -76,8 +76,8 @@ def load_blocks(root, split, task=None):
     """Read the shared training blocks or the test blocks for a task."""
     if split not in ("train", "test"):
         raise ValueError("split must be 'train' or 'test'")
-    if task not in (None, "task1", "task2", "task3"):
-        raise ValueError("task must be 'task1', 'task2', or 'task3'")
+    if task not in (None, "task1", "task2", "task3", "task4"):
+        raise ValueError("task must be 'task1', 'task2', 'task3', or 'task4'")
 
     root = Path(root)
     catalog = load_catalog(root)

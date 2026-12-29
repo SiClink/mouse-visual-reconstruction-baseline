@@ -19,13 +19,13 @@ def show_dataset(name, dataset):
 
 
 def main():
-    """Read the shared training set and the three task test sets."""
+    """Read the shared training set and the four task test sets."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', default='data', help='Data directory containing catalog.json')
     args = parser.parse_args()
 
     show_dataset('Training set', load_dataset(args.data))
-    for task in ('task1', 'task2', 'task3'):
+    for task in ('task1', 'task2', 'task3', 'task4'):
         show_dataset(task, load_dataset(args.data, split='test', task=task))
 
 

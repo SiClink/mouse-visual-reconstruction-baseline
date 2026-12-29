@@ -132,11 +132,21 @@ def train_models(args, selected_groups=None):
         labels = block.targets
         if len(counts) == 0:
             raise ValueError(f"No training samples for {block.mouse}/{block.session}.")
-        # Tasks 1 and 3 use the same session. Task 2 pools training sessions per mouse.
-        if args.task != "task2":
+        is_session6 = block.session == "session6"
+        # Task 4 uses independently spike-sorted session6; Tasks 1 & 3 use session1-4.
+        if args.task is None:
             groups[block.mouse, block.session].append((counts, labels))
-        if args.task in (None, "task2"):
-            groups[block.mouse, None].append((counts, labels))
+            if not is_session6:
+                groups[block.mouse, None].append((counts, labels))
+        elif args.task == "task4":
+            if is_session6:
+                groups[block.mouse, block.session].append((counts, labels))
+        elif args.task == "task2":
+            if not is_session6:
+                groups[block.mouse, None].append((counts, labels))
+        else:
+            if not is_session6:
+                groups[block.mouse, block.session].append((counts, labels))
 
     if not groups:
         raise ValueError("No training data found.")
@@ -160,7 +170,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--output", type=Path, default=Path("runs"))
-    parser.add_argument("--task", choices=("task1", "task2", "task3"))
+    parser.add_argument("--task", choices=("task1", "task2", "task3", "task4"))
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--device", help="Override automatic device selection, for example cpu")

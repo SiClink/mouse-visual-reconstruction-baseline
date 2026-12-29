@@ -12,7 +12,7 @@ from src.dataloader import load_blocks, load_image_size
 from src.spike_counts import count_spikes
 from src.submission import pack_submission, save_images
 
-TASKS = ("task1", "task2", "task3")
+TASKS = ("task1", "task2", "task3", "task4")
 
 
 def load_model(path, device):
